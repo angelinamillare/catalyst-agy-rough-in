@@ -2,9 +2,10 @@
 
 Follow these rules directly without asking clarifying questions:
 
-## One-Command Startup
+## One-Command Startup (Mac, Windows & Linux)
 - To install dependencies and start ALL three services (Express API on `8080`, Python agent on `8090`, Vite frontend on `22658`), run **one** background daemon command:
-  `bash start.sh`
+  - **On macOS / Linux:** `bash start.sh` (auto-downloads portable Node.js if missing!)
+  - **On Windows:** `node start.mjs` (if Node.js is missing on Windows, install via `winget install OpenJS.NodeJS.LTS` first)
 - Once started, open `http://localhost:22658` in the browser preview. Do not reconfigure ports, databases, or scaffolding.
 
 ## Local Secrets (Safe `.env` Workflow)

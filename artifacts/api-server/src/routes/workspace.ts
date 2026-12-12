@@ -24,7 +24,10 @@ function findRepoRoot(): string {
 
 const REPO_ROOT = findRepoRoot();
 const VENV_DIR = path.join(REPO_ROOT, ".venv");
-const VENV_PYTHON = path.join(VENV_DIR, "bin", "python");
+const IS_WIN = process.platform === "win32";
+const VENV_PYTHON = IS_WIN
+  ? path.join(VENV_DIR, "Scripts", "python.exe")
+  : path.join(VENV_DIR, "bin", "python");
 
 let agentProcess: ChildProcess | null = null;
 let bootstrapPromise: Promise<void> | null = null;
@@ -56,9 +59,9 @@ function runCommand(cmd: string, args: string[], cwd: string): Promise<void> {
 }
 
 async function resolvePythonBinary(): Promise<string> {
-  const candidates = [VENV_PYTHON, "python3", "python"];
+  const candidates = IS_WIN ? [VENV_PYTHON, "py", "python", "python3"] : [VENV_PYTHON, "python3", "python"];
   for (const bin of candidates) {
-    if (bin.startsWith("/") && !fs.existsSync(bin)) continue;
+    if (path.isAbsolute(bin) && !fs.existsSync(bin)) continue;
     try {
       await runCommand(bin, ["-c", "import fastapi, uvicorn, google.antigravity"], REPO_ROOT);
       return bin;
@@ -67,11 +70,22 @@ async function resolvePythonBinary(): Promise<string> {
     }
   }
 
-  // Auto-bootstrap lightweight local venv on first boot (e.g., fresh GitHub import)
+  // Auto-bootstrap lightweight local venv on first boot (cross-platform Mac/Windows/Linux)
   bootstrapState = "installing";
   logger.info("Installing Python Antigravity SDK dependencies into .venv (one-time first boot)...");
   if (!fs.existsSync(VENV_PYTHON)) {
-    await runCommand("python3", ["-m", "venv", VENV_DIR], REPO_ROOT);
+    const sysPythons = IS_WIN ? ["python", "py", "python3"] : ["python3", "python"];
+    let created = false;
+    for (const sysPy of sysPythons) {
+      try {
+        await runCommand(sysPy, ["-m", "venv", VENV_DIR], REPO_ROOT);
+        created = true;
+        break;
+      } catch {
+        // try next python binary
+      }
+    }
+    if (!created) throw new Error("Python 3 was not found. Please install Python 3 to run the Antigravity agent.");
   }
   await runCommand(
     VENV_PYTHON,
