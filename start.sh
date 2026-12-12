@@ -9,6 +9,31 @@ if [ ! -f ".env" ] && [ -f ".env.example" ]; then
   cp .env.example .env
 fi
 
+# Auto-bootstrap portable Node.js into .local-node/ if node is missing (zero sudo!)
+if ! command -v node >/dev/null 2>&1; then
+  LOCAL_NODE_DIR="$ROOT_DIR/.local-node"
+  if [ ! -x "$LOCAL_NODE_DIR/bin/node" ]; then
+    NODE_VER="v22.14.0"
+    OS="$(uname -s)"
+    ARCH="$(uname -m)"
+    case "$OS" in
+      Darwin) OS_TAG="darwin" ;;
+      Linux)  OS_TAG="linux" ;;
+      *)      echo "Please install Node.js from https://nodejs.org and re-run start.sh"; exit 1 ;;
+    esac
+    case "$ARCH" in
+      arm64|aarch64) ARCH_TAG="arm64" ;;
+      x86_64|amd64)  ARCH_TAG="x64" ;;
+      *)             echo "Please install Node.js from https://nodejs.org and re-run start.sh"; exit 1 ;;
+    esac
+    URL="https://nodejs.org/dist/${NODE_VER}/node-${NODE_VER}-${OS_TAG}-${ARCH_TAG}.tar.gz"
+    echo "Node.js not found — downloading portable Node ${NODE_VER} (${OS_TAG}-${ARCH_TAG})..."
+    mkdir -p "$LOCAL_NODE_DIR"
+    curl -fsSL "$URL" | tar -xz --strip-components=1 -C "$LOCAL_NODE_DIR"
+  fi
+  export PATH="$LOCAL_NODE_DIR/bin:$PATH"
+fi
+
 # Pick pnpm (use installed pnpm, or fall back to npx pnpm@10)
 if command -v pnpm >/dev/null 2>&1; then
   PNPM_CMD="pnpm"
